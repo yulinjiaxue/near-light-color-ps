@@ -79,8 +79,10 @@ else:
     normal_path=None
     
 led_path=os.path.join(root,"led_dir.npy")
-
 custom_camera_para = os.path.join(root, 'save.ini')
+
+# led_path="./real_data/zi/led_dir.npy"
+# custom_camera_para="./real_data/zi/save.ini"
 camera_para_config = configparser.ConfigParser()
 camera_para_config.optionxform = str
 camera_para_config.read(custom_camera_para)
@@ -124,7 +126,11 @@ dataloader = DataLoader(coord_dataset, shuffle=False, batch_size=opt.batch_size,
 
 for _,gt_input in dataloader:
     gt=gt_input
-model=module.module(image_resolution,gt)
+
+#Modify to a preset depth within an appropriate range (on the order of 1)
+last_layer_offset=3.5
+
+model=module.module(image_resolution,last_layer_offset,gt)
 model.to(device)
 
 now = datetime.now() # current date and time
@@ -141,7 +147,7 @@ root_path = os.path.join(opt.data_folder, opt.experiment_name, '{}_{}'.format(da
 
 summary_fn = partial(utils.write_image_summary_read_data_no_gt, image_resolution)
 
-kwargs = {'save_folder': os.path.join("exp_result/test",obj_class),
+kwargs = {'save_folder': os.path.join("./output",obj_class),
           'vmaxNDA': [20, 0.1, 0.1],
           'mask': np.load(mask_path)}
 
@@ -155,10 +161,12 @@ kwargs = {'save_folder': os.path.join("exp_result/test",obj_class),
 # if custom_normal is not None:
 #     kwargs['N_gt'] = np.load(custom_normal)
 kwargs['imgs'] = np.load(image_path)
-if depth_path is not None:
-    kwargs['depth_gt'] = np.load(depth_path)
-if normal_path is not None: 
-    kwargs['N_gt'] = np.load(normal_path)
+# if opt.need_gt_normal:
+#     kwargs['depth_gt'] = np.load(depth_path)
+#     kwargs['N_gt'] = np.load(normal_path)
+# else:
+#     kwargs['depth_gt'] = None
+#     kwargs['N_gt'] = None
 lr=1e-3
 steps_til_summary=1000
 training.train(model=model,train_dataloader=dataloader, epochs=opt.num_epochs, lr=lr,

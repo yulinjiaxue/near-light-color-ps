@@ -11,8 +11,7 @@ from sutils import diff_operators
 from rusinkiewicz import to_rusinkiewicz_coords
 
 from handle_d import handle
-from handle_d import handle2
-from handle_d import handle3
+
 import copy
 class BatchSinResLinear(nn.Linear, MetaModule):
     '''A linear meta-layer that can deal with batched weight matrices and biases, as for instance output by a
@@ -188,8 +187,8 @@ class SingleBVPNet(MetaModule):
  
         offset = kwargs.get('last_layer_offset',  0.0)
         network_type = kwargs.get('net_type',  'FC')
-        hash_size=64
-        num_resolutions=4
+        hash_size=8
+        num_resolutions=8
         self.MultiResolutionHashEncoding = MultiResolutionHashEncoding(in_features=in_features,
                                                                         num_resolutions=num_resolutions,
                                                                         hash_size=hash_size)
@@ -206,9 +205,9 @@ class SingleBVPNet(MetaModule):
  
         # Enables us to compute gradients w.r.t. coordinates
         coords_org = model_input['coords'].clone().detach().requires_grad_(True)
-        print("model_input",coords_org.shape)
     
         coords = coords_org
+        coords = self.image_downsampling(coords)
         MultiResolutionHashEncoding = self.MultiResolutionHashEncoding(coords)
         output = self.net(MultiResolutionHashEncoding, params=get_subdict(params, 'net'))
 
@@ -292,7 +291,6 @@ class FCBlock(MetaModule):
 
         output_tmp = self.net(coords, params=get_subdict(params, 'net'))
         R=self.R(output_tmp[0])
-        print("R",R.shape)
         G=self.G(output_tmp[1])
         B=self.B(output_tmp[2])
         output=torch.cat([R,G,B],dim=1)
@@ -374,12 +372,12 @@ class brdfNet(MetaModule):
  
  
 class module(MetaModule):
-    def __init__(self, imgsidelength,gt,**kwargs):
+    def __init__(self, imgsidelength,last_layer_offset,gt,**kwargs):
         super().__init__()
         self.model1=SingleBVPNet(type='sine1', mode='mlp', out_features=1,
                                  sidelength=imgsidelength, num_hidden_layers = 5, hidden_features = 256,
                                  net_type = "FCRes",
-                                 last_layer_offset = 3.5)
+                                 last_layer_offset = last_layer_offset)
         self.model2=brdfNet(type='relu', mode='mlp', out_features=1,
                                  sidelength=imgsidelength, num_hidden_layers = 3,hidden_features = 128,
                                  net_type = "FCRes",
@@ -387,7 +385,6 @@ class module(MetaModule):
 
         self.params=OrderedDict(self.named_parameters())
         self.gt=gt
-    
     def forward(self,model_input):
             output_zz=self.model1(model_input)
             p,point_set_np,led_q,normal_dir_np,L=handle(output_zz,self.gt)
